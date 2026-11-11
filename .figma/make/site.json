@@ -1,1 +1,10 @@
-{}
+{
+  "description": "Shop curated fashion with product search, category filters, wishlists, and a convenient cart and checkout for a polished online shopping experience.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
