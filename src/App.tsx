@@ -11,10 +11,14 @@ type Product = {
   description: string;
   tag?: string;
   colors: string[];
+  sizes: string[];
 };
 
-type CartItem = { product: Product; quantity: number; size: string };
-type View = "home" | "shop" | "product" | "checkout" | "success";
+type CartItem = { product: Product; quantity: number; size: string; color: string };
+type View = "home" | "shop" | "product" | "wishlist" | "checkout" | "success";
+type SortOption = "featured" | "newest" | "bestselling" | "price-low" | "price-high";
+
+const apparelSizes = ["XS", "S", "M", "L", "XL"];
 
 const products: Product[] = [
   {
@@ -29,6 +33,7 @@ const products: Product[] = [
       "An exercise in quiet confidence. Tailored from Italian wool with a sculpted waist, strong shoulder and hand-finished interior.",
     tag: "New",
     colors: ["#c4b19c", "#272727", "#e8e4dc"],
+    sizes: apparelSizes,
   },
   {
     id: 2,
@@ -42,6 +47,7 @@ const products: Product[] = [
       "Fluid architecture in a matte crepe. An asymmetric drape and generous sleeves bring movement to an essential black layer.",
     tag: "Exclusive",
     colors: ["#171717", "#d3c8bb"],
+    sizes: apparelSizes,
   },
   {
     id: 3,
@@ -54,6 +60,7 @@ const products: Product[] = [
     description:
       "Cut on the bias from sand-washed silk, this floor-skimming column falls with an effortless, liquid ease.",
     colors: ["#ded2c3", "#272727"],
+    sizes: apparelSizes,
   },
   {
     id: 4,
@@ -67,6 +74,7 @@ const products: Product[] = [
       "A modern study in volume, crafted from crisp organic cotton with a precise neckline and softly gathered skirt.",
     tag: "Bestseller",
     colors: ["#f3f1ed", "#b2a28c"],
+    sizes: apparelSizes,
   },
   {
     id: 5,
@@ -79,6 +87,7 @@ const products: Product[] = [
     description:
       "An elongated silhouette in double-layered satin, finished with a low back and delicate hand-draped detail.",
     colors: ["#131313", "#6c625d"],
+    sizes: apparelSizes,
   },
   {
     id: 6,
@@ -92,6 +101,7 @@ const products: Product[] = [
       "A softly structured overcoat in brushed virgin wool, designed with a generous lapel and clean concealed closure.",
     tag: "New",
     colors: ["#8b7967", "#272727"],
+    sizes: apparelSizes,
   },
   {
     id: 7,
@@ -104,6 +114,7 @@ const products: Product[] = [
     description:
       "A refined everyday knit spun from ultra-fine merino wool, with a relaxed shoulder and ribbed finish.",
     colors: ["#262522", "#b7aa96", "#e4e0d8"],
+    sizes: apparelSizes,
   },
   {
     id: 8,
@@ -117,6 +128,7 @@ const products: Product[] = [
       "A curved top-handle bag crafted by hand in Florence from smooth calfskin with discreet brass hardware.",
     tag: "Icon",
     colors: ["#a87850", "#1d1b19", "#d8c9b7"],
+    sizes: ["One Size"],
   },
 ];
 
@@ -254,6 +266,7 @@ export default function App() {
   const [view, setView] = useState<View>("home");
   const [selectedProduct, setSelectedProduct] = useState<Product>(products[0]);
   const [category, setCategory] = useState<"All" | Category>("All");
+  const [sort, setSort] = useState<SortOption>("featured");
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -262,18 +275,46 @@ export default function App() {
   const [wishlist, setWishlist] = useState<number[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedSize, setSelectedSize] = useState("M");
+  const [selectedColor, setSelectedColor] = useState(0);
   const [notice, setNotice] = useState("");
   const [newsletter, setNewsletter] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
-  const filtered = useMemo(
+  const filtered = useMemo(() => {
+    const result = products.filter(
+      (product) =>
+        (category === "All" || product.category === category) &&
+        `${product.name} ${product.category}`.toLowerCase().includes(search.toLowerCase()),
+    );
+
+    return result.sort((a, b) => {
+      if (sort === "price-low") return a.price - b.price;
+      if (sort === "price-high") return b.price - a.price;
+      if (sort === "newest")
+        return Number(b.tag === "New") - Number(a.tag === "New") || b.id - a.id;
+      if (sort === "bestselling") {
+        const score = (product: Product) =>
+          product.tag === "Bestseller"
+            ? 3
+            : product.tag === "Icon"
+              ? 2
+              : product.tag === "Exclusive"
+                ? 1
+                : 0;
+        return score(b) - score(a) || a.id - b.id;
+      }
+      return a.id - b.id;
+    });
+  }, [category, search, sort]);
+
+  const searchResults = useMemo(
     () =>
-      products.filter(
-        (product) =>
-          (category === "All" || product.category === category) &&
-          `${product.name} ${product.category}`.toLowerCase().includes(search.toLowerCase()),
+      products.filter((product) =>
+        `${product.name} ${product.category} ${product.description}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
       ),
-    [category, search],
+    [search],
   );
 
   const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
@@ -300,7 +341,8 @@ export default function App() {
 
   const openProduct = (product: Product) => {
     setSelectedProduct(product);
-    setSelectedSize("M");
+    setSelectedSize(product.sizes.includes("M") ? "M" : product.sizes[0]);
+    setSelectedColor(0);
     navigate("product");
   };
 
@@ -310,12 +352,12 @@ export default function App() {
     );
   };
 
-  const addToCart = (product: Product, size = "M") => {
+  const addToCart = (product: Product, size = "M", color = product.colors[0]) => {
     setCart((current) => {
       const index = current.findIndex(
-        (item) => item.product.id === product.id && item.size === size,
+        (item) => item.product.id === product.id && item.size === size && item.color === color,
       );
-      if (index < 0) return [...current, { product, size, quantity: 1 }];
+      if (index < 0) return [...current, { product, size, color, quantity: 1 }];
       return current.map((item, itemIndex) =>
         itemIndex === index ? { ...item, quantity: item.quantity + 1 } : item,
       );
@@ -337,6 +379,11 @@ export default function App() {
   const newsletterSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (newsletter.trim()) setSubscribed(true);
+  };
+
+  const showNotice = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2400);
   };
 
   const header = (
@@ -361,7 +408,7 @@ export default function App() {
           <button onClick={() => setSearchOpen(true)} aria-label="Search">
             <Icon name="search" />
           </button>
-          <button onClick={() => setWishOpen(true)} aria-label="Wishlist" className="count-link">
+          <button onClick={() => navigate("wishlist")} aria-label="Wishlist" className="count-link">
             <Icon name="heart" />
             {wishlist.length > 0 && <span>{wishlist.length}</span>}
           </button>
@@ -387,23 +434,37 @@ export default function App() {
       </div>
       <div>
         <h4>Client services</h4>
-        <button>Contact us</button>
-        <button>Delivery & returns</button>
-        <button>Care guide</button>
-        <button>Book an appointment</button>
+        <button onClick={() => showNotice("Our concierge is available Monday–Saturday")}>
+          Contact us
+        </button>
+        <button onClick={() => showNotice("Complimentary returns are available within 30 days")}>
+          Delivery & returns
+        </button>
+        <button onClick={() => showNotice("Care instructions are included with every NOVA piece")}>
+          Care guide
+        </button>
+        <button onClick={() => showNotice("Private appointment requests open each Monday")}>
+          Book an appointment
+        </button>
       </div>
       <div>
         <h4>About NOVA</h4>
-        <button>Our story</button>
-        <button>Craftsmanship</button>
-        <button>Responsibility</button>
-        <button>Journal</button>
+        <button onClick={() => navigate("home")}>Our story</button>
+        <button onClick={() => showNotice("Every NOVA piece is finished by specialist ateliers")}>
+          Craftsmanship
+        </button>
+        <button onClick={() => showNotice("NOVA sources natural fibres from certified partners")}>
+          Responsibility
+        </button>
+        <button onClick={() => navigate("home")}>Journal</button>
       </div>
       <div>
         <h4>Follow</h4>
-        <button>Instagram</button>
-        <button>Pinterest</button>
-        <button>New York · Paris · London</button>
+        <button onClick={() => showNotice("@nova.atelier")}>Instagram</button>
+        <button onClick={() => showNotice("NOVA moodboards on Pinterest")}>Pinterest</button>
+        <button onClick={() => showNotice("Private showrooms by appointment")}>
+          New York · Paris · London
+        </button>
       </div>
     </footer>
   );
@@ -481,7 +542,7 @@ export default function App() {
             An exploration of movement and restraint with artist Clara Miro, photographed at her
             home on the edge of the Atlantic.
           </p>
-          <button className="text-link">
+          <button className="text-link" onClick={() => showNotice("NOVA Journal · Volume III")}>
             Read the story <Icon name="arrow" size={16} />
           </button>
         </div>
@@ -562,9 +623,21 @@ export default function App() {
             </button>
           ))}
         </div>
-        <button className="inline-search" onClick={() => setSearchOpen(true)}>
-          <Icon name="search" size={17} /> Search
-        </button>
+        <div className="shop-actions">
+          <button className="inline-search" onClick={() => setSearchOpen(true)}>
+            <Icon name="search" size={17} /> Search
+          </button>
+          <label className="sort-control">
+            <span>Sort by</span>
+            <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)}>
+              <option value="featured">Featured</option>
+              <option value="newest">Newest</option>
+              <option value="bestselling">Bestselling</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+            </select>
+          </label>
+        </div>
       </div>
       <div className="product-grid shop-grid">
         {filtered.map((product) => (
@@ -619,8 +692,9 @@ export default function App() {
                 <button
                   key={color}
                   aria-label={`Colour option ${index + 1}`}
-                  className={index === 0 ? "is-active" : ""}
+                  className={selectedColor === index ? "is-active" : ""}
                   style={{ background: color }}
+                  onClick={() => setSelectedColor(index)}
                 />
               ))}
             </div>
@@ -628,10 +702,16 @@ export default function App() {
           <div className="detail__option">
             <div className="option-label">
               <span>Select size</span>
-              <button>Size guide</button>
+              <button
+                onClick={() =>
+                  showNotice("NOVA sizing follows standard international measurements")
+                }
+              >
+                Size guide
+              </button>
             </div>
             <div className="sizes">
-              {["XS", "S", "M", "L", "XL"].map((size) => (
+              {selectedProduct.sizes.map((size) => (
                 <button
                   key={size}
                   className={selectedSize === size ? "is-active" : ""}
@@ -642,7 +722,12 @@ export default function App() {
               ))}
             </div>
           </div>
-          <Button className="detail__add" onClick={() => addToCart(selectedProduct, selectedSize)}>
+          <Button
+            className="detail__add"
+            onClick={() =>
+              addToCart(selectedProduct, selectedSize, selectedProduct.colors[selectedColor])
+            }
+          >
             Add to bag — ${selectedProduct.price}
           </Button>
           <button
@@ -664,6 +749,49 @@ export default function App() {
           </div>
         </div>
       </div>
+    </main>
+  );
+
+  const wishlistPage = (
+    <main className="wishlist-page">
+      <div className="wishlist-hero">
+        <p className="eyebrow">Your selection</p>
+        <h1>Wishlist</h1>
+        <p>
+          A considered collection of the pieces that caught your eye. Saved here for when the moment
+          is right.
+        </p>
+      </div>
+      {wishlist.length > 0 ? (
+        <>
+          <div className="wishlist-toolbar">
+            <span>
+              {wishlist.length} {wishlist.length === 1 ? "piece" : "pieces"}
+            </span>
+            <button onClick={() => setWishlist([])}>Clear wishlist</button>
+          </div>
+          <div className="product-grid wishlist-grid">
+            {products
+              .filter((product) => wishlist.includes(product.id))
+              .map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  wished
+                  onWish={() => toggleWishlist(product.id)}
+                  onOpen={() => openProduct(product)}
+                />
+              ))}
+          </div>
+        </>
+      ) : (
+        <div className="wishlist-empty">
+          <Icon name="heart" size={30} />
+          <h2>Your wishlist is waiting</h2>
+          <p>Save pieces you love with the heart icon and return to them at any time.</p>
+          <Button onClick={() => openShop("All")}>Explore the collection</Button>
+        </div>
+      )}
     </main>
   );
 
@@ -721,7 +849,7 @@ export default function App() {
                 </select>
               </label>
             </div>
-            <h3>Payment</h3>
+            <h3>Payment details</h3>
             <div className="payment-box">
               <label>
                 Card number
@@ -739,20 +867,28 @@ export default function App() {
               </div>
             </div>
             <Button type="submit" className="checkout-submit">
-              Pay ${subtotal.toFixed(2)}
+              Place order — ${subtotal.toFixed(2)}
             </Button>
-            <p className="checkout-note">Your payment information is encrypted and secure.</p>
+            <p className="checkout-note">
+              Demonstration checkout only. No payment will be processed.
+            </p>
           </form>
         </div>
         <aside className="order-summary">
           <h3>Your order</h3>
           {cart.map((item, index) => (
-            <div className="summary-item" key={`${item.product.id}-${item.size}-${index}`}>
+            <div
+              className="summary-item"
+              key={`${item.product.id}-${item.size}-${item.color}-${index}`}
+            >
               <img src={item.product.image} alt="" />
               <div>
                 <strong>{item.product.name}</strong>
                 <span>
                   Size {item.size} · Qty {item.quantity}
+                </span>
+                <span className="cart-color">
+                  <i style={{ background: item.color }} /> Selected colour
                 </span>
               </div>
               <span>${item.product.price * item.quantity}</span>
@@ -793,6 +929,7 @@ export default function App() {
       {view === "home" && home}
       {view === "shop" && shop}
       {view === "product" && productDetail}
+      {view === "wishlist" && wishlistPage}
       {view === "checkout" && checkout}
       {view === "success" && success}
       {view !== "checkout" && view !== "success" && footer}
@@ -827,9 +964,9 @@ export default function App() {
           {search && <button onClick={() => setSearch("")}>Clear</button>}
         </div>
         <div className="search-panel__results">
-          <p className="eyebrow">{search ? `${filtered.length} results` : "Popular now"}</p>
+          <p className="eyebrow">{search ? `${searchResults.length} results` : "Popular now"}</p>
           <div className="search-results">
-            {(search ? filtered : products.slice(0, 4)).map((product) => (
+            {(search ? searchResults : products.slice(0, 4)).map((product) => (
               <button
                 key={product.id}
                 onClick={() => {
@@ -874,7 +1011,7 @@ export default function App() {
             </div>
           ) : (
             cart.map((item, index) => (
-              <div className="cart-item" key={`${item.product.id}-${item.size}`}>
+              <div className="cart-item" key={`${item.product.id}-${item.size}-${item.color}`}>
                 <button
                   onClick={() => {
                     setCartOpen(false);
@@ -886,6 +1023,9 @@ export default function App() {
                 <div className="cart-item__info">
                   <strong>{item.product.name}</strong>
                   <span>Size {item.size}</span>
+                  <span className="cart-color">
+                    <i style={{ background: item.color }} /> Selected colour
+                  </span>
                   <span>${item.product.price}</span>
                   <div className="quantity">
                     <button
@@ -1009,6 +1149,9 @@ export default function App() {
             }}
           >
             Search <Icon name="search" />
+          </button>
+          <button onClick={() => navigate("wishlist")}>
+            Wishlist <Icon name="heart" />
           </button>
         </nav>
         <p>New York · Paris · London</p>
